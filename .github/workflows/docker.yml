@@ -15,6 +15,10 @@ on:
       context:
         type: string
         default: .
+      target:
+        type: string
+        default: ""
+        description: Docker build target to build
       push-image:
         type: boolean
         default: false
@@ -88,6 +92,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: ${{ env.working-directory }}
+          target: ${{ inputs.target }}
           push: ${{ inputs.push-image }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
