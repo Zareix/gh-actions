@@ -19,6 +19,18 @@ on:
         type: string
         default: ""
         description: Docker build target to build
+      tag-suffix:
+        type: string
+        default: ""
+        description: Suffix appended to the immutable tag (e.g. -full)
+      floating-tag:
+        type: string
+        default: latest
+        description: Moving tag updated on stable tags (no dash), e.g. latest or full
+      digest-prefix:
+        type: string
+        default: digests
+        description: Prefix for digest build artifacts (must be unique when calling the workflow multiple times in one run)
       push-image:
         type: boolean
         default: false
@@ -111,7 +123,7 @@ jobs:
         if: ${{ inputs.push-image }}
         uses: actions/upload-artifact@v7
         with:
-          name: digests-${{ matrix.runner }}
+          name: ${{ inputs.digest-prefix }}-${{ matrix.runner }}
           path: /tmp/digests/*
           if-no-files-found: error
           retention-days: 1
@@ -134,7 +146,7 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           path: /tmp/digests
-          pattern: digests-*
+          pattern: ${{ inputs.digest-prefix }}-*
           merge-multiple: true
 
       - name: Setup Docker buildx
@@ -155,8 +167,8 @@ jobs:
           flavor: |
             latest=false
           tags: |
-            ${{ contains(inputs.tag, '-') && 'type=raw,enable=false,value=latest' || 'type=raw,enable=true,value=latest' }}
-            type=raw,value=${{ inputs.tag }}
+            ${{ contains(inputs.tag, '-') && format('type=raw,enable=false,value={0}', inputs.floating-tag) || format('type=raw,enable=true,value={0}', inputs.floating-tag) }}
+            type=raw,value=${{ format('{0}{1}', inputs.tag, inputs.tag-suffix) }}
 
       - name: Create and push multi-platform manifest
         working-directory: /tmp/digests
@@ -167,4 +179,4 @@ jobs:
 
       - name: Inspect image
         run: |
-          docker buildx imagetools inspect ${{ inputs.registry }}/${{ env.image-name }}:${{ steps.meta.outputs.version }}
+          docker buildx imagetools inspect ${{ inputs.registry }}/${{ env.image-name }}:${{ format('{0}{1}', inputs.tag, inputs.tag-suffix) }}
